@@ -1,0 +1,38 @@
+== Lab Ubuntu 24.04 (rikkei-lab-s08), 2026-12-15
+root@rikkei-lab:/quickbite-project# cd payment-service && ./gradlew -q --no-daemon build && ls -l build/libs
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+total 19704
+-rw-r--r--. 1 root root     2032 Dec 15 04:51 payment-service-1.0.0-plain.jar
+-rw-r--r--. 1 root root 20171386 Dec 15 04:51 payment-service-1.0.0.jar
+root@rikkei-lab:/quickbite-project# cat payment-service/Dockerfile
+# 1. Base image with a slim Java 17 runtime (JRE only)
+FROM eclipse-temurin:17-jre-alpine
+
+# 2. Working directory inside the container
+WORKDIR /app
+
+# 3. Copy the jar built by Gradle into the container
+COPY build/libs/payment-service-1.0.0.jar app.jar
+
+# 4. Port used by the other microservices to reach this one
+EXPOSE 8080
+
+# 5. Start the Spring Boot application
+ENTRYPOINT ["java", "-jar", "app.jar"]
+root@rikkei-lab:/quickbite-project# cd payment-service && docker build -t payment-service:1.0.0 . 2>&1 | grep -E "^#[0-9]+ \[|naming to" ; docker images payment-service
+#1 [internal] load build definition from Dockerfile
+#2 [internal] load metadata for docker.io/library/eclipse-temurin:17-jre-alpine
+#3 [internal] load .dockerignore
+#4 [internal] load build context
+#5 [1/3] FROM docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#6 [2/3] WORKDIR /app
+#7 [3/3] COPY build/libs/payment-service-1.0.0.jar app.jar
+#8 naming to docker.io/library/payment-service:1.0.0 done
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+IMAGE                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+payment-service:1.0.0   40f1d1aea851        306MB         88.9MB        
+root@rikkei-lab:/quickbite-project# docker run -d --name payment-service -p 18082:8080 payment-service:1.0.0 && sleep 7 && docker ps --filter name=payment-service --format "table {{.Names}}\t{{.Image}}\t{{.Ports}}\t{{.Status}}" && curl -s localhost:18082/api/payment/ping; echo; docker rm -f payment-service >/dev/null
+369b96d0aa109a1567248d8a5a402429e7e6399a347d38ffd66fc9318c118b7a
+NAMES             IMAGE                   PORTS                                           STATUS
+payment-service   payment-service:1.0.0   0.0.0.0:18082->8080/tcp, [::]:18082->8080/tcp   Up 7 seconds
+{"status":"UP","service":"payment-service"}
